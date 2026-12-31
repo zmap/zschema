@@ -506,18 +506,28 @@ class CompileAndValidationTests(unittest.TestCase):
         except DataValidationException:
             pass
 
-    # def test_missing_required(self):
-    #     # ipstr is not set
-    #     test = {
-    #         "443":{
-    #             "tls":"string",
-    #         }
-    #     }
-    #     try:
-    #         self.host.validate(test)
-    #         self.fail("ipstr is missing")
-    #     except DataValidationException:
-    #         pass
+    def test_missing_required(self):
+        record = Record({"name": String(required=True), "note": String()})
+        with self.assertRaises(DataValidationException) as caught:
+            record.validate({"note": "present"})
+        self.assertEqual(caught.exception.path, ["name"])
+        record.validate({"name": ""})
+
+    def test_missing_required_in_subrecord(self):
+        record = Record({"item": SubRecord({"name": String(required=True)})})
+        record.validate({})
+        with self.assertRaises(DataValidationException) as caught:
+            record.validate({"item": {}})
+        self.assertEqual(caught.exception.path, ["item", "name"])
+
+    def test_missing_required_policy(self):
+        record = Record(
+            {"items": ListOf(String(), required=True, validation_policy="error")},
+            validation_policy="ignore",
+        )
+        with self.assertRaises(DataValidationException):
+            record.validate({})
+        record.validate({}, policy="ignore")
 
     def test_null_subkey(self):
         test = {
@@ -544,7 +554,7 @@ class CompileAndValidationTests(unittest.TestCase):
             pass
 
     def test_null_notrequired(self):
-        test = {"ip": None, "443": {"tls": "None"}}
+        test = {"ipstr": "1.2.3.4", "ip": None, "443": {"tls": "None"}}
         self.host.validate(test)
 
     def test_parses_ipv4_records(self):

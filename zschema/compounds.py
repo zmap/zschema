@@ -403,6 +403,18 @@ class SubRecord(Keyable):
                     )
             except DataValidationException as e:
                 self._handle_validation_exception(calculated_policy, e)
+        self._validate_required_fields(value, policy, calculated_policy, path)
+
+    def _validate_required_fields(self, value, policy, parent_policy, path):
+        for key, field in self.definition.items():
+            if field.required and key not in value:
+                name = self.key_to_string(key)
+                field_policy = field._calculate_policy(name, policy, parent_policy)
+                error = DataValidationException(
+                    "{} is a required field, but is missing".format(name),
+                    path=path + [name],
+                )
+                self._handle_validation_exception(field_policy, error)
 
 
 class _SubRecordDefaulted(SubRecord):
@@ -581,6 +593,7 @@ import "google/protobuf/timestamp.proto";
                 )
             except DataValidationException as e:
                 self._handle_validation_exception(calculated_policy, e)
+        self._validate_required_fields(value, policy, calculated_policy, path)
 
     def to_dict(self):
         source = sorted(self.definition.items())
